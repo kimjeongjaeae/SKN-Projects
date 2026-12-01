@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+<div class="workspace">
+  <aside class="sidebar" aria-label="상담 메뉴">
+    <form class="brand-new-chat-form" method="post" action="{% url 'chat:start-new' %}">{% csrf_token %}<button class="brand" type="submit" aria-label="새 대화 시작"><span class="brand-mark">L</span><span>LENS<span class="brand-caption">Lease Evidence Navigation System</span></span></button></form>
+    {% if user.is_authenticated %}
+      <form class="new-chat-form" method="post" action="{% url 'cases:create' %}">{% csrf_token %}<input type="hidden" name="auto_title" value="1"><button class="new-chat" id="new-chat" data-create-room="true" type="submit"><span aria-hidden="true">＋</span> 새 대화</button></form>
+    {% else %}
+      <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> 새 대화</button>
+    {% endif %}
+    <div class="section-label">WORKSPACE</div>
+    {% if user.is_authenticated %}
+      <nav class="chat-room-list" aria-label="채팅방 내역">
+        {% for room in contract_cases %}
+          <div class="chat-room-item" data-room-row>
+            <a class="case-shortcut {% if contract_case.pk == room.pk %}current-case{% endif %}" href="{% url 'cases:open-chat' room.pk %}"><span aria-hidden="true">{% if contract_case.pk == room.pk %}●{% else %}○{% endif %}</span><span>{{ room.title }}<small>{% if contract_case.pk == room.pk %}현재 채팅방{% else %}대화 열기{% endif %}</small></span></a>
+            <button class="room-rename-button" type="button" data-room-edit aria-label="{{ room.title }} 이름 수정" title="채팅방 이름 수정">✎</button>
+            <form class="room-delete-form" method="post" action="{% url 'cases:delete' room.pk %}" onsubmit="return confirm('채팅방과 관련 문서, 일정, 체크리스트, 리포트를 모두 삭제할까요?');">{% csrf_token %}<input type="hidden" name="next" value="chat"><button class="room-delete-button" type="submit" aria-label="{{ room.title }} 채팅방 삭제" title="채팅방 삭제">×</button></form>
+            <form class="room-rename-form" data-room-form method="post" action="{% url 'cases:rename' room.pk %}" hidden>{% csrf_token %}<label class="sr-only" for="chat-room-title-{{ forloop.counter }}">채팅방 이름</label><input id="chat-room-title-{{ forloop.counter }}" name="title" value="{{ room.title }}" maxlength="120" required><input type="hidden" name="next" value="chat"><button type="submit">저장</button><button type="button" data-room-cancel>취소</button></form>
+          </div>
+        {% empty %}<p class="chat-room-empty">첫 질문을 보내면 채팅방이 여기에 저장됩니다.</p>{% endfor %}
+      </nav>
+    {% elif contract_case %}
+      <div class="case-shortcut current-case"><span>⌂</span><span>{{ contract_case.title }}<small>현재 채팅방</small></span></div>
+    {% endif %}
+    <section class="documents-section" aria-labelledby="documents-title">
+      <div class="section-heading"><h2 id="documents-title">첨부 문서</h2><span id="document-count" class="count">0</span></div>
+      <div id="documents"><p class="empty-documents">계약서나 등기 문서를 첨부하면<br>문서 내용을 함께 확인할 수 있어요.</p></div>
+      <p class="storage-note">최대 5개 · PDF, JPG, PNG<br>{% if user.is_authenticated %}암호화되어 현재 계약에 저장됩니다.{% else %}문서는 현재 대화에서만 사용됩니다.{% endif %}</p>
+    </section>
+    <div class="sidebar-bottom"><span class="privacy-icon" aria-hidden="true">⌑</span><div>나의 문서, 나의 대화<p>{% if user.is_authenticated %}계약별로 저장되며 원본 파일은 암호화됩니다.{% else %}미사용 1시간 후 세션이 만료됩니다.{% endif %}</p></div></div>
+    {% if user.is_authenticated %}<a class="profile profile-link" href="{% url 'cases:dashboard' %}" aria-label="나의 프로필과 마이페이지 열기"><span class="avatar guest">{{ user.get_username|first|upper }}</span><div>{{ user.get_username }}<small>나의 프로필</small></div><span class="profile-arrow" aria-hidden="true">›</span></a>{% else %}<div class="profile"><span class="avatar guest">G</span><div>게스트<small><a href="{% url 'accounts:login' %}">로그인</a> · <a href="{% url 'accounts:signup' %}">회원가입</a></small></div></div>{% endif %}
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div><span class="eyebrow">LENS ASSISTANT</span><h1>{% if contract_case %}{{ contract_case.title }}{% else %}새 대화{% endif %}</h1></div>
+      <div class="topbar-actions">
+        <div class="readiness"><span id="ready-dot" class="status-dot"></span><span id="readiness-text" role="status">검색 준비 상태 확인 중</span><button id="retry-ready" hidden type="button">다시 준비</button></div>
+      </div>
+    </header>
+    <div class="conversation-scroll" id="conversation-scroll">
+      <section class="welcome" id="welcome">
+        <div class="welcome-symbol" aria-hidden="true">⌂<span>✦</span></div>
+        <div class="eyebrow">YOUR HOME, YOUR QUESTIONS</div>
+        <h2>내 계약을 이해하는 시간.<br><span>근거부터 함께 살펴볼까요?</span></h2>
+        <p>전입신고부터 보증금 반환까지.<br>법령·판례·공식 안내를 찾아 이해하기 쉽게 설명해 드려요.</p>
+        <div class="suggestions" aria-label="예시 질문">
+          <button type="button" data-question="대항력은 언제부터 생기나요?"><span class="suggestion-icon">⌂</span><strong>처음 계약할 때</strong><span>전입신고의 효력이 궁금해요</span><span class="arrow">↗</span></button>
+          <button type="button" data-question="계약이 끝났는데 보증금을 돌려받지 못하면 어떻게 해야 하나요?"><span class="suggestion-icon">↩</span><strong>보증금을 돌려받을 때</strong><span>계약이 끝났는데 반환이 안 돼요</span><span class="arrow">↗</span></button>
+          <button type="button" id="upload-suggestion"><span class="suggestion-icon">▤</span><strong>내 문서를 확인할 때</strong><span>계약서·등기 문서를 첨부해요</span><span class="arrow">↗</span></button>
+        </div>
+        <div class="evidence-note"><span aria-hidden="true">✓</span> 공식 근거와 출처를 함께 안내합니다.</div>
+      </section>
+      <section id="messages" aria-label="대화 내용" aria-live="polite" aria-relevant="additions"></section>
+        <div id="pending" class="pending" hidden><span class="spinner"></span><span id="pending-text">답변을 준비하고 있어요</span><span id="elapsed"></span><button id="cancel-answer" type="button" hidden>응답 중지</button><div id="estimate" hidden><progress id="answer-progress" max="100" value="0" aria-label="예상 답변 진행률"></progress><span id="estimate-text" aria-live="polite"></span></div></div>
+    </div>
+    <section class="composer-section" aria-label="질문 입력">
+      <div id="notice" class="notice" role="alert" hidden></div>
+      <div id="answer-actions" class="answer-actions" hidden><button type="button" data-question="방금 답변을 더 쉽게 설명해 주세요.">쉽게 설명</button><button type="button" data-question="방금 답변의 핵심만 짧게 요약해 주세요.">핵심만 요약</button></div>
+      <p id="active-document" class="active-document" hidden></p>
+      <div id="upload-progress" class="upload-progress" aria-live="polite"></div>
+      {% if user.is_authenticated and contract_case %}
+        <div class="composer-report-row"><form id="report-form" method="post" action="{% url 'cases:create-report' contract_case.pk %}">{% csrf_token %}<button class="chat-report-button" type="submit" title="현재 채팅방의 대화를 AI가 분석해 PDF 리포트로 만들고 마이페이지에 저장합니다."><span class="report-button-icon" aria-hidden="true">⇩</span><span class="report-button-label">리포트 PDF</span></button></form></div>
+      {% endif %}
+      <form id="chat-form" class="composer" data-send-url="{% url 'chat:send' %}" data-cancel-url="{% url 'chat:cancel' %}" data-state-url="{% url 'chat:state' %}" data-upload-url="{% url 'chat:upload' %}" data-reset-url="{% url 'chat:reset' %}" data-simplify-url="{% url 'chat:simplify' %}" data-readiness-url="{% url 'chat:readiness' %}" data-retry-url="{% url 'chat:retry-readiness' %}">
+        {% csrf_token %}
+        <label class="sr-only" for="question">주택임대차 질문</label>
+        <textarea id="question" name="message" maxlength="2000" rows="2" placeholder="궁금한 내용을 편하게 물어보세요." required></textarea>
+        <div class="composer-tools"><div class="composer-left"><button id="attach" class="attach" type="button" aria-label="문서 첨부">＋ <span>문서 첨부</span></button><label class="sr-only" for="document-select">질문할 문서</label><select id="document-select" aria-label="질문할 문서"><option value="">문서 자동 선택</option></select></div><button id="send" class="send" type="submit" aria-label="질문 보내기" disabled>↑</button></div>
+      </form>
+      <input id="file-input" type="file" accept=".pdf,.png,.jpg,.jpeg" multiple hidden>
+      <p class="disclaimer">LENS는 일반 정보를 제공하며 법률 자문을 대신하지 않습니다. 개별 계약의 안전 여부를 확정하지 않습니다.</p>
+    </section>
+  </main>
+</div>
+<div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+<dialog id="reset-dialog"><h2>새 대화를 시작할까요?</h2><p>{% if user.is_authenticated %}현재 계약의 채팅 기록만 비웁니다. 저장된 문서와 계약 정보는 유지됩니다.{% else %}현재 대화와 첨부 문서가 삭제됩니다.{% endif %}</p><div class="dialog-actions"><button type="button" id="cancel-reset">취소</button><button type="button" id="confirm-reset" class="primary">새 대화 시작</button></div></dialog>
+<dialog id="delete-dialog"><h2>문서를 삭제할까요?</h2><p id="delete-document-name" class="delete-document-name"></p><p>{% if user.is_authenticated %}문서 원본과 추출 정보가 삭제됩니다. 대화는 화면에 남지만 관련 내용은 이후 답변·새 리포트의 근거에서 제외됩니다.{% else %}대화 기록은 남습니다. 삭제한 문서와 관련된 내용은 이후 답변의 근거에서 제외됩니다.{% endif %}</p><div class="dialog-actions"><button type="button" id="cancel-delete">취소</button><button type="button" id="confirm-delete" class="primary">문서 삭제</button></div></dialog>
+<noscript><p class="notice">채팅을 사용하려면 브라우저에서 JavaScript를 활성화해 주세요.</p></noscript>
+<script src="{% static 'chat/request-identity.js' %}" defer></script>
+<script src="{% static 'chat/app.js' %}?v=20260922-followup-choices" defer></script>
+{% endblock %}

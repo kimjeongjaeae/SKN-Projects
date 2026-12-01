@@ -1,0 +1,49 @@
+# 원문 · 파생 데이터 (재수집/재생성 가능, 커밋하지 않음)
+data/raw/
+data/parsed/
+data/chunks/
+data/database/
+data/backups/
+data/staticfiles/
+data/index/
+/data/models/
+/data/mysql-search/
+/data/.retrieval-data.lock
+/data/case_internal/runtime-profile.json
+/data/case_internal/runtime-profile.json.tmp
+/data/case_corpus/runtime-profile.json
+/data/case_corpus/runtime-profile.json.tmp
+
+# 환경 변수 · 비밀정보
+.env
+/deploy/aws/*.env
+/deploy/aws/private/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.venv311/
+.venv312/
+venv/
+*.egg-info/
+/.pytest_cache/
+
+# OS / 에디터
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 로컬 OCR 실험 자료 (팀 저장소에 업로드하지 않음)
+/test/
+tmp/
+
+# 로컬 AI 작업 지침 (팀 저장소에 업로드하지 않음)
+/AGENTS.md
+
+# 큰 검색 원시는 같은 내용의 검증된 gzip으로 보존
+/data/eval/patch058-regression/capture-*/rows.jsonl
+
+# 회원·비회원 첨부 원본의 로컬 암호화 저장소
+/data/private/
